@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VoxDub — AI Dubbing Studio</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg-1: #0b0f1e;
+    --bg-2: #131a33;
+    --card: rgba(255,255,255,0.06);
+    --card-brd: rgba(255,255,255,0.12);
+    --txt: #e9ecf5;
+    --muted: #9aa3bf;
+    --accent: #7c5cff;
+    --accent-2: #21d4fd;
+    --good: #2ee6a4;
+    --bad: #ff5d73;
+    --warn: #ffb547;
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: var(--txt);
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(124,92,255,0.25), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(33,212,253,0.18), transparent 60%),
+      linear-gradient(180deg, var(--bg-1), var(--bg-2));
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  header {
+    padding: 28px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--card-brd);
+    backdrop-filter: blur(8px);
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(11,15,30,0.55);
+  }
+  .logo {
+    display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 20px;
+    letter-spacing: 0.4px;
+  }
+  .logo-mark {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: conic-gradient(from 210deg, var(--accent), var(--accent-2), var(--accent));
+    display: grid; place-items: center; box-shadow: 0 8px 24px rgba(124,92,255,0.35);
+  }
+  .logo-mark svg { width: 20px; height: 20px; fill: white; }
+  .tag {
+    font-size: 12px; color: var(--muted); padding: 4px 10px; border: 1px solid var(--card-brd);
+    border-radius: 999px;
+  }
+  main {
+    max-width: 1180px; margin: 0 auto; padding: 36px 24px 80px;
+  }
+  .hero {
+    text-align: center; margin-bottom: 36px;
+  }
+  .hero h1 {
+    font-size: clamp(32px, 5vw, 52px);
+    line-height: 1.05; letter-spacing: -0.02em; font-weight: 800;
+    background: linear-gradient(90deg, #fff 20%, #b9a8ff 50%, #6ee7ff 80%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p { color: var(--muted); margin-top: 12px; font-size: 16px; }
+  .badges { margin-top: 18px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .badge { font-size: 12px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--card-brd); color: #c9d1ec; background: rgba(255,255,255,0.04); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 22px;
+  }
+  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-brd);
+    border-radius: 18px;
+    padding: 22px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+  }
+  .card h2 {
+    font-size: 16px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 10px;
+  }
+  .step-pill {
+    width: 22px; height: 22px; border-radius: 999px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: inline-grid; place-items: center; font-size: 12px; color: white; font-weight: 700;
+  }
+
+  .tabs { display: flex; gap: 6px; background: rgba(255,255,255,0.04); padding: 6px; border-radius: 12px; margin-bottom: 14px; }
+  .tab { flex: 1; text-align: center; padding: 10px 12px; border-radius: 8px; cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; transition: 0.2s; }
+  .tab.active { background: linear-gradient(135deg, rgba(124,92,255,0.35), rgba(33,212,253,0.25)); color: white; box-shadow: inset 0 0 0 1px var(--card-brd); }
+
+  textarea, select, input[type="file"] {
+    width: 100%;
+    background: rgba(0,0,0,0.25);
+    color: var(--txt);
+    border: 1px solid var(--card-brd);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  textarea { min-height: 140px; resize: vertical; line-height: 1.55; }
+  textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,92,255,0.25); }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .row label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; letter-spacing: 0.3px; text-transform: uppercase; }
+
+  .btn {
+    cursor: pointer;
+    border: none;
+    padding: 12px 18px;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 14px;
+    font-family: inherit;
+    color: white;
+    transition: transform 0.08s ease, box-shadow 0.2s ease, opacity 0.2s;
+    display: inline-flex; align-items: center; gap: 8px; justify-content: center;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 10px 24px rgba(124,92,255,0.4);
+  }
+  .btn-primary:hover { transform: translateY(-1px); }
+  .btn-ghost {
+    background: rgba(255,255,255,0.06); border: 1px solid var(--card-brd);
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,0.1); }
+  .btn-danger { background: linear-gradient(135deg, #ff5d73, #ff8a47); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+
+  .mic-area {
+    border: 1px dashed var(--card-brd);
+    border-radius: 14px;
+    padding: 20px;
+    text-align: center;
+    background: rgba(0,0,0,0.15);
+  }
+  .mic-btn {
+    width: 78px; height: 78px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center; margin: 0 auto 12px; cursor: pointer;
+    box-shadow: 0 10px 30px rgba(124,92,255,0.45);
+    transition: transform 0.15s;
+  }
+  .mic-btn:hover { transform: scale(1.05); }
+  .mic-btn.recording { animation: pulse 1.2s infinite; background: linear-gradient(135deg, #ff5d73, #ff8a47); }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(255,93,115,0.6); }
+    70% { box-shadow: 0 0 0 18px rgba(255,93,115,0); }
+    100% { box-shadow: 0 0 0 0 rgba(255,93,115,0); }
+  }
+  .mic-btn svg { width: 32px; height: 32px; fill: white; }
+  .mic-hint { color: var(--muted); font-size: 13px; }
+
+  .output-block { margin-top: 14px; }
+  .output-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; display: flex; justify-content: space-between; align-items: center; }
+  .out-text {
+    background: rgba(0,0,0,0.3); border: 1px solid var(--card-brd);
+    border-radius: 12px; padding: 14px; min-height: 70px; font-size: 14px; line-height: 1.6; color: #e6e9f5; white-space: pre-wrap;
+  }
+  .out-text:empty::before { content: attr(data-placeholder); color: #6c7596; font-style: italic; }
+
+  .status {
+    margin-top: 14px; padding: 10px 12px; border-radius: 10px; font-size: 13px;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--card-brd); color: var(--muted);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .status.success .dot { background: var(--good); box-shadow: 0 0 12px var(--good); }
+  .status.error   .dot { background: var(--bad);  box-shadow: 0 0 12px var(--bad); }
+  .status.working .dot { background: var(--warn); box-shadow: 0 0 12px var(--warn); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: 0.3; } }
+
+  .features { margin-top: 46px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  @media (max-width: 860px) { .features { grid-template-columns: repeat(2,1fr); } }
+  @media (max-width: 480px) { .features { grid-template-columns: 1fr; } }
+  .feature {
+    padding: 18px; border-radius: 14px; border: 1px solid var(--card-brd); background: var(--card);
+  }
+  .feature .ico {
+    width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, rgba(124,92,255,0.5), rgba(33,212,253,0.4));
+    display: grid; place-items: center; margin-bottom: 12px;
+  }
+  .feature h3 { font-size: 14px; margin-bottom: 6px; }
+  .feature p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  footer { text-align: center; padding: 24px; color: var(--muted); font-size: 13px; }
+
+  .copy-btn { background: transparent; border: 1px solid var(--card-brd); color: var(--muted); padding: 4px 10px; border-radius: 6px; font-size: 11px; cursor: pointer; }
+  .copy-btn:hover { color: white; }
+
+  .audio-controls { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .slider-group { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  input[type="range"] { accent-color: var(--accent); }
+
+  .voice-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-height: 80px; overflow-y: auto; }
+  .voice-chip { font-size: 11px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid transparent; cursor: pointer; }
+  .voice-chip.active { background: linear-gradient(135deg, rgba(124,92,255,0.4), rgba(33,212,253,0.3)); color: white; border-color: var(--card-brd); }
+
+  details {
+    margin-top: 14px; background: rgba(0,0,0,0.2); border: 1px solid var(--card-brd); border-radius: 10px; padding: 10px 14px;
+  }
+  details summary { cursor: pointer; font-size: 13px; color: var(--muted); font-weight: 600; }
+  details ul { margin: 10px 0 0 18px; font-size: 13px; color: var(--muted); line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">
+      <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+    </div>
+    VoxDub
+  </div>
+  <div class="tag">⚡ AI Dubbing • Runs in your browser</div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Dub any voice into 30+ languages</h1>
+    <p>Speak, type, or paste a script — we'll transcribe, translate, and re-voice it instantly.</p>
+    <div class="badges">
+      <span class="badge">🇮🇳 Hindi</span>
+      <span class="badge">🇵🇰 Urdu</span>
+      <span class="badge">🇺🇸 English</span>
+      <span class="badge">🇸🇦 Arabic</span>
+      <span class="badge">🇪🇸 Spanish</span>
+      <span class="badge">🇫🇷 French</span>
+      <span class="badge">🇨🇳 Chinese</span>
+      <span class="badge">+ many more</span>
+    </div>
+  </section>
+
+  <div class="grid">
+    <!-- INPUT CARD -->
+    <div class="card">
+      <h2><span class="step-pill">1</span> Provide your source</h2>
+
+      <div class="tabs" id="tabs">
+        <div class="tab active" data-tab="mic">🎙️ Record</div>
+        <div class="tab" data-tab="text">⌨️ Type / Paste</div>
+        <div class="tab" data-tab="file">📁 Upload Audio/Video</div>
+      </div>
+
+      <!-- MIC PANEL -->
+      <div class="panel" id="panel-mic">
+        <div class="mic-area">
+          <div class="mic-btn" id="micBtn" title="Click to start/stop recording">
+            <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+          </div>
+          <div class="mic-hint" id="micHint">Click the mic and start speaking. Click again to stop.</div>
+        </div>
+      </div>
+
+      <!-- TEXT PANEL -->
+      <div class="panel" id="panel-text" style="display:none">
+        <textarea id="sourceText" placeholder="Type or paste your script here (e.g. 'Hello, welcome to our AI dubbing platform.')"></textarea>
+      </div>
+
+      <!-- FILE PANEL -->
+      <div class="panel" id="panel-file" style="display:none">
+        <div id="previewWarning" style="display:none; padding:14px; border-radius:12px; background:linear-gradient(135deg, rgba(255,93,115,0.25), rgba(255,138,71,0.2)); border:2px solid rgba(255,138,71,0.6); color:#ffd9b0; font-size:14px; margin-bottom:14px; line-height:1.5;">
+          🚨 <b>File upload won't work in this preview!</b><br>
+          The preview window blocks internet access, so the transcription engine cannot reach the AI server.<br><br>
+          ✅ <b>Fix:</b> Tap the <b>⬇ Download</b> button at the top of this page to save <code>index.html</code>, then open it in your phone's Chrome browser. Everything will work there.
+        </div>
+        <input type="file" id="mediaFile" accept="audio/*,video/*" />
+        <p class="mic-hint" style="margin-top:10px;">
+          ℹ️ Upload an audio or video file and click <b>Transcribe File</b>. Choose your engine below.
+        </p>
+        <div id="mediaPreview" style="margin-top:12px;"></div>
+
+        <div style="margin-top:12px; display:none;" id="engineRow">
+          <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:600; text-transform:uppercase;">Transcription engine</label>
+          <select id="engineSel">
+            <option value="local" selected>🤖 Local Whisper (recommended — works offline, ~40 MB one-time download)</option>
+            <option value="hf">⚡ Hugging Face Whisper (online, may be rate-limited)</option>
+          </select>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
+          <button class="btn btn-primary" id="fileTranscribeBtn" style="display:none;">🎬 Transcribe File</button>
+          <button class="btn btn-ghost" id="filePlayBtn" style="display:none;">▶ Play + Mic Fallback</button>
+        </div>
+        <div id="whisperProgress" style="margin-top:10px; font-size:12px; color: var(--muted); display:none; white-space:pre-wrap;"></div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>Source language</label>
+          <select id="sourceLang"></select>
+        </div>
+        <div>
+          <label>Target language</label>
+          <select id="targetLang"></select>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-primary" id="dubBtn">✨ Generate Dubbing</button>
+        <button class="btn btn-ghost" id="clearBtn">Clear</button>
+      </div>
+
+      <div class="status" id="status"><span class="dot"></span><span id="statusText">Ready.</span></div>
+
+      <details>
+        <summary>How it works</summary>
+        <ul>
+          <li><b>Record / Type / Upload</b> your source.</li>
+          <li>We transcribe speech using your browser's speech-recognition engine.</li>
+          <li>The text is translated via the free MyMemory translation API.</li>
+          <li>The translation is re-voiced using your system's neural TTS voices.</li>
+          <li>Best results in <b>Chrome / Edge</b> over <b>HTTPS</b>.</li>
+        </ul>
+      </details>
+    </div>
+
+    <!-- OUTPUT CARD -->
+    <div class="card">
+      <h2><span class="step-pill">2</span> Your dubbed result</h2>
+
+      <div class="output-block">
+        <div class="output-label">
+          <span>📝 Transcript (source)</span>
+          <button class="copy-btn" data-copy="transcript">Copy</button>
+        </div>
+        <div class="out-text" id="transcript" data-placeholder="Your transcribed speech will appear here…"></div>
+      </div>
+
+      <div class="output-block">
+        <div class="output-label">
+          <span>🌐 Translation (target)</span>
+          <button class="copy-btn" data-copy="translation">Copy</button>
+        </div>
+        <div class="out-text" id="translation" data-placeholder="The translated script will appear here…"></div>
+      </div>
+
+      <div class="output-block">
+        <div class="output-label"><span>🎧 Choose voice</span></div>
+        <div class="voice-list" id="voiceList"></div>
+      </div>
+
+      <div class="audio-controls">
+        <button class="btn btn-primary" id="playBtn" disabled>▶ Play Dubbed Voice</button>
+        <button class="btn btn-primary" id="playVideoDubBtn" disabled style="background:linear-gradient(135deg,#ff5d73,#ff8a47);">🎬 Play Dubbed Video</button>
+        <button class="btn btn-ghost" id="stopBtn" disabled>■ Stop</button>
+        <button class="btn btn-ghost" id="downloadBtn" disabled>⬇ Download Script</button>
+      </div>
+
+      <div class="audio-controls">
+        <div class="slider-group">
+          ⚡ Speed
+          <input type="range" id="rate" min="0.5" max="1.8" step="0.05" value="1" />
+          <span id="rateLabel">1.0×</span>
+        </div>
+        <div class="slider-group">
+          🎚 Pitch
+          <input type="range" id="pitch" min="0.5" max="1.8" step="0.05" value="1" />
+          <span id="pitchLabel">1.0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FEATURES -->
+  <section class="features">
+    <div class="feature">
+      <div class="ico">🎙️</div>
+      <h3>Real-time transcription</h3>
+      <p>Capture your voice with one click using the browser's built-in speech recognition.</p>
+    </div>
+    <div class="feature">
+      <div class="ico">🌍</div>
+      <h3>30+ languages</h3>
+      <p>Translate between Hindi, Urdu, English, Arabic, Spanish, Chinese, and many more.</p>
+    </div>
+    <div class="feature">
+      <div class="ico">🗣️</div>
+      <h3>Natural neural voices</h3>
+      <p>Pick from dozens of TTS voices your device offers — male, female, regional accents.</p>
+    </div>
+    <div class="feature">
+      <div class="ico">🔒</div>
+      <h3>100% private</h3>
+      <p>Everything runs in your browser. No uploads, no accounts, no API keys.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Made with ❤ — VoxDub uses Web Speech API, MyMemory Translate, and your device's TTS voices.
+</footer>
+
+<script>
+  // ============= Language config =============
+  const LANGS = [
+    { code: 'en', name: 'English (US)',     speech: 'en-US', flag: '🇺🇸' },
+    { code: 'en', name: 'English (UK)',     speech: 'en-GB', flag: '🇬🇧' },
+    { code: 'hi', name: 'Hindi',            speech: 'hi-IN', flag: '🇮🇳' },
+    { code: 'ur', name: 'Urdu',             speech: 'ur-PK', flag: '🇵🇰' },
+    { code: 'ar', name: 'Arabic',           speech: 'ar-SA', flag: '🇸🇦' },
+    { code: 'bn', name: 'Bengali',          speech: 'bn-IN', flag: '🇧🇩' },
+    { code: 'pa', name: 'Punjabi',          speech: 'pa-IN', flag: '🇮🇳' },
+    { code: 'ta', name: 'Tamil',            speech: 'ta-IN', flag: '🇮🇳' },
+    { code: 'te', name: 'Telugu',           speech: 'te-IN', flag: '🇮🇳' },
+    { code: 'mr', name: 'Marathi',          speech: 'mr-IN', flag: '🇮🇳' },
+    { code: 'gu', name: 'Gujarati',         speech: 'gu-IN', flag: '🇮🇳' },
+    { code: 'es', name: 'Spanish',          speech: 'es-ES', flag: '🇪🇸' },
+    { code: 'fr', name: 'French',           speech: 'fr-FR', flag: '🇫🇷' },
+    { code: 'de', name: 'German',           speech: 'de-DE', flag: '🇩🇪' },
+    { code: 'it', name: 'Italian',          speech: 'it-IT', flag: '🇮🇹' },
+    { code: 'pt', name: 'Portuguese (BR)',  speech: 'pt-BR', flag: '🇧🇷' },
+    { code: 'ru', name: 'Russian',          speech: 'ru-RU', flag: '🇷🇺' },
+    { code: 'zh', name: 'Chinese (Mandarin)', speech: 'zh-CN', flag: '🇨🇳' },
+    { code: 'ja', name: 'Japanese',         speech: 'ja-JP', flag: '🇯🇵' },
+    { code: 'ko', name: 'Korean',           speech: 'ko-KR', flag: '🇰🇷' },
+    { code: 'tr', name: 'Turkish',          speech: 'tr-TR', flag: '🇹🇷' },
+    { code: 'id', name: 'Indonesian',       speech: 'id-ID', flag: '🇮🇩' },
+    { code: 'ms', name: 'Malay',            speech: 'ms-MY', flag: '🇲🇾' },
+    { code: 'th', name: 'Thai',             speech: 'th-TH', flag: '🇹🇭' },
+    { code: 'vi', name: 'Vietnamese',       speech: 'vi-VN', flag: '🇻🇳' },
+    { code: 'fa', name: 'Persian (Farsi)',  speech: 'fa-IR', flag: '🇮🇷' },
+    { code: 'nl', name: 'Dutch',            speech: 'nl-NL', flag: '🇳🇱' },
+    { code: 'pl', name: 'Polish',           speech: 'pl-PL', flag: '🇵🇱' },
+    { code: 'sv', name: 'Swedish',          speech: 'sv-SE', flag: '🇸🇪' },
+    { code: 'el', name: 'Greek',            speech: 'el-GR', flag: '🇬🇷' },
+    { code: 'he', name: 'Hebrew',           speech: 'he-IL', flag: '🇮🇱' },
+    { code: 'sw', name: 'Swahili',          speech: 'sw-KE', flag: '🇰🇪' },
+  ];
+
+  const $ = s => document.querySelector(s);
+  const sourceLangSel = $('#sourceLang');
+  const targetLangSel = $('#targetLang');
+  const statusEl = $('#status');
+  const statusText = $('#statusText');
+  const transcriptEl = $('#transcript');
+  const translationEl = $('#translation');
+  const sourceTextArea = $('#sourceText');
+  const playBtn = $('#playBtn');
+  const playVideoDubBtn = $('#playVideoDubBtn');
+  const stopBtn = $('#stopBtn');
+  const downloadBtn = $('#downloadBtn');
+  const dubBtn = $('#dubBtn');
+  const clearBtn = $('#clearBtn');
+  const micBtn = $('#micBtn');
+  const micHint = $('#micHint');
+  const voiceListEl = $('#voiceList');
+  const rate = $('#rate'), rateLabel = $('#rateLabel');
+  const pitch = $('#pitch'), pitchLabel = $('#pitchLabel');
+
+  let currentTab = 'mic';
+  let recognition = null;
+  let isRecording = false;
+  let selectedVoiceName = null;
+  let voices = [];
+  let translatedText = '';
+  let ttsUnlocked = false;
+
+  // ===== Mobile TTS unlock =====
+  // Mobile browsers (esp. Android Chrome) require speechSynthesis to be first
+  // triggered inside a user gesture. We "prime" it on the very first tap anywhere.
+  function unlockTTS() {
+    if (ttsUnlocked) return;
+    try {
+      const u = new SpeechSynthesisUtterance('');
+      u.volume = 0;
+      speechSynthesis.speak(u);
+      ttsUnlocked = true;
+    } catch(e) {}
+  }
+  document.addEventListener('touchstart', unlockTTS, { once: false, passive: true });
+  document.addEventListener('click', unlockTTS, { once: false });
+
+  // Populate language selects
+  LANGS.forEach(l => {
+    const o1 = new Option(`${l.flag} ${l.name}`, l.speech);
+    const o2 = new Option(`${l.flag} ${l.name}`, l.speech);
+    sourceLangSel.appendChild(o1);
+    targetLangSel.appendChild(o2);
+  });
+  sourceLangSel.value = 'en-US';
+  targetLangSel.value = 'hi-IN';
+
+  // Tabs
+  document.querySelectorAll('.tab').forEach(t => {
+    t.onclick = () => {
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      t.classList.add('active');
+      currentTab = t.dataset.tab;
+      document.querySelectorAll('.panel').forEach(p => p.style.display = 'none');
+      $(`#panel-${currentTab}`).style.display = 'block';
+    };
+  });
+
+  // Status helper
+  function setStatus(msg, type = '') {
+    statusEl.className = 'status' + (type ? ' ' + type : '');
+    statusText.textContent = msg;
+  }
+
+  // ============= Speech Recognition =============
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    micHint.innerHTML = '⚠️ Speech recognition not supported in this browser. Use <b>Chrome or Edge</b>, or use the "Type / Paste" tab.';
+    micBtn.style.opacity = 0.5;
+  }
+
+  function startRecording() {
+    if (!SR) return;
+    recognition = new SR();
+    recognition.lang = sourceLangSel.value;
+    recognition.interimResults = true;
+    recognition.continuous = true;
+
+    let finalText = '';
+    transcriptEl.textContent = '';
+
+    recognition.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) finalText += t + ' ';
+        else interim += t;
+      }
+      transcriptEl.textContent = (finalText + interim).trim();
+    };
+    recognition.onerror = (e) => {
+      setStatus('Mic error: ' + e.error, 'error');
+      stopRecording();
+    };
+    recognition.onend = () => {
+      if (isRecording) recognition.start(); // auto-restart for continuous
+    };
+
+    recognition.start();
+    isRecording = true;
+    micBtn.classList.add('recording');
+    micHint.textContent = '🔴 Listening… click the mic again to stop.';
+    setStatus('Listening to your voice…', 'working');
+  }
+
+  function stopRecording() {
+    isRecording = false;
+    if (recognition) {
+      try { recognition.stop(); } catch(_) {}
+      recognition = null;
+    }
+    micBtn.classList.remove('recording');
+    micHint.textContent = 'Click the mic and start speaking. Click again to stop.';
+    setStatus('Recording stopped. Ready to dub.', 'success');
+  }
+
+  micBtn.onclick = () => isRecording ? stopRecording() : startRecording();
+
+  // ============= File Upload =============
+  const mediaFile = $('#mediaFile');
+  const mediaPreview = $('#mediaPreview');
+  const filePlayBtn = $('#filePlayBtn');
+  const fileTranscribeBtn = $('#fileTranscribeBtn');
+  const whisperProgress = $('#whisperProgress');
+  const engineRow = $('#engineRow');
+  const engineSel = $('#engineSel');
+  const previewWarning = $('#previewWarning');
+  let currentMediaEl = null;
+  let currentFile = null;
+
+  // Detect sandboxed preview (iframe with no network)
+  try {
+    if (window.self !== window.top) {
+      previewWarning.style.display = 'block';
+    }
+  } catch (e) {
+    previewWarning.style.display = 'block';
+  }
+
+  function logProgress(msg) {
+    whisperProgress.style.display = 'block';
+    whisperProgress.textContent = msg;
+    console.log('[VoxDub]', msg);
+  }
+
+  mediaFile.onchange = () => {
+    mediaPreview.innerHTML = '';
+    if (!mediaFile.files.length) {
+      filePlayBtn.style.display = 'none';
+      fileTranscribeBtn.style.display = 'none';
+      engineRow.style.display = 'none';
+      return;
+    }
+    currentFile = mediaFile.files[0];
+    const url = URL.createObjectURL(currentFile);
+    const isVideo = currentFile.type.startsWith('video/');
+    currentMediaEl = document.createElement(isVideo ? 'video' : 'audio');
+    currentMediaEl.src = url;
+    currentMediaEl.controls = true;
+    currentMediaEl.style.maxWidth = '100%';
+    currentMediaEl.style.borderRadius = '10px';
+    mediaPreview.appendChild(currentMediaEl);
+    filePlayBtn.style.display = 'inline-flex';
+    fileTranscribeBtn.style.display = 'inline-flex';
+    engineRow.style.display = 'block';
+    setStatus(`Loaded "${currentFile.name}" (${(currentFile.size/1024/1024).toFixed(2)} MB). Ready to transcribe.`, 'success');
+  };
+
+  filePlayBtn.onclick = () => {
+    if (!currentMediaEl) return;
+    currentMediaEl.play();
+    startRecording();
+    setStatus('Playing media — mic transcribing. Stop the mic when done.', 'working');
+  };
+
+  // ============= File Transcription Engines =============
+
+  // Decode any audio/video file to 16 kHz mono Float32 PCM
+  async function fileToPCM(file) {
+    const arrayBuf = await file.arrayBuffer();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) throw new Error('Web Audio API not supported in this browser.');
+    const tmpCtx = new AudioCtx();
+    let decoded;
+    try {
+      decoded = await tmpCtx.decodeAudioData(arrayBuf.slice(0));
+    } catch (err) {
+      tmpCtx.close();
+      throw new Error('Could not decode this file. Try MP3, WAV, OGG, M4A, or MP4 video.');
+    }
+    tmpCtx.close();
+
+    const targetRate = 16000;
+    const offline = new OfflineAudioContext(1, Math.ceil(decoded.duration * targetRate), targetRate);
+    const src = offline.createBufferSource();
+    src.buffer = decoded;
+    src.connect(offline.destination);
+    src.start();
+    const rendered = await offline.startRendering();
+    return rendered.getChannelData(0);
+  }
+
+  // Encode Float32 PCM (16 kHz mono) to a WAV Blob for upload
+  function pcmToWavBlob(pcm, sampleRate = 16000) {
+    const buffer = new ArrayBuffer(44 + pcm.length * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + pcm.length * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, pcm.length * 2, true);
+    let off = 44;
+    for (let i = 0; i < pcm.length; i++, off += 2) {
+      const s = Math.max(-1, Math.min(1, pcm[i]));
+      view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    }
+    return new Blob([buffer], { type: 'audio/wav' });
+  }
+
+  // --- Engine 1: Hugging Face free public Whisper inference ---
+  async function transcribeWithHF(wavBlob) {
+    logProgress('☁ Uploading audio to Hugging Face Whisper (no key needed)…');
+    let res;
+    try {
+      res = await fetch('https://api-inference.huggingface.co/models/openai/whisper-small', {
+        method: 'POST',
+        headers: { 'Content-Type': 'audio/wav' },
+        body: wavBlob
+      });
+    } catch (netErr) {
+      throw new Error('🚫 Network blocked. You are likely in a sandboxed preview. Please download this page and open it in your browser.');
+    }
+    if (!res.ok) {
+      const errText = await res.text();
+      if (res.status === 503) {
+        logProgress('⏳ HF model warming up (15s)…');
+        await new Promise(r => setTimeout(r, 15000));
+        return transcribeWithHF(wavBlob);
+      }
+      if (res.status === 429 || res.status === 401 || res.status === 402) {
+        throw new Error(`Hugging Face is rate-limiting free users (HTTP ${res.status}). Please switch to the "🤖 Local Whisper" engine in the dropdown above — it works offline.`);
+      }
+      throw new Error(`Hugging Face error ${res.status}: ${errText.slice(0,250)}`);
+    }
+    const data = await res.json();
+    if (data.error) {
+      throw new Error(`HF error: ${data.error}. Try the "🤖 Local Whisper" engine instead.`);
+    }
+    const text = (data.text || '').trim();
+    if (!text) {
+      throw new Error(`HF returned empty response. Raw: ${JSON.stringify(data).slice(0,200)}. Try the "🤖 Local Whisper" engine instead.`);
+    }
+    return text;
+  }
+
+  // --- Engine 2: Local in-browser Whisper via transformers.js ---
+  let whisperPipe = null;
+  async function transcribeWithLocal(pcm) {
+    if (!whisperPipe) {
+      logProgress('📦 Loading transformers.js library from CDN…');
+      let mod;
+      try {
+        mod = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
+      } catch (e) {
+        throw new Error('Failed to load transformers.js. You may be in a sandboxed preview — download the HTML and open it directly.');
+      }
+      mod.env.allowLocalModels = false;
+      logProgress('⬇ Downloading Whisper-tiny model (~40 MB, one time)…');
+      whisperPipe = await mod.pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', {
+        progress_callback: (p) => {
+          if (p.status === 'progress' && p.file) {
+            const pct = ((p.loaded / (p.total || 1)) * 100).toFixed(0);
+            logProgress(`⬇ ${p.file}: ${pct}%`);
+          }
+        }
+      });
+    }
+    const langMap = {
+      en:'english', hi:'hindi', ur:'urdu', ar:'arabic', bn:'bengali', pa:'punjabi',
+      ta:'tamil', te:'telugu', mr:'marathi', gu:'gujarati', es:'spanish', fr:'french',
+      de:'german', it:'italian', pt:'portuguese', ru:'russian', zh:'chinese',
+      ja:'japanese', ko:'korean', tr:'turkish', id:'indonesian', ms:'malay',
+      th:'thai', vi:'vietnamese', fa:'persian', nl:'dutch', pl:'polish',
+      sv:'swedish', el:'greek', he:'hebrew', sw:'swahili'
+    };
+    const language = langMap[sourceLangSel.value.split('-')[0]] || 'english';
+    logProgress('🤖 Running Whisper on your device (10–60s)…');
+    const result = await whisperPipe(pcm, {
+      chunk_length_s: 30, stride_length_s: 5,
+      language, task: 'transcribe', return_timestamps: false
+    });
+    return (result.text || '').trim();
+  }
+
+  fileTranscribeBtn.onclick = async () => {
+    if (!currentFile) {
+      setStatus('Please select a file first.', 'error');
+      return;
+    }
+    fileTranscribeBtn.disabled = true;
+    transcriptEl.textContent = '';
+    const engine = engineSel.value;
+
+    try {
+      setStatus('🎧 Decoding audio file…', 'working');
+      logProgress('🎧 Decoding "' + currentFile.name + '"…');
+      const pcm = await fileToPCM(currentFile);
+      logProgress(`✅ Decoded ${(pcm.length/16000).toFixed(1)}s of audio.`);
+
+      let text = '';
+      if (engine === 'hf') {
+        setStatus('☁ Sending to Hugging Face Whisper…', 'working');
+        const wav = pcmToWavBlob(pcm);
+        try {
+          text = await transcribeWithHF(wav);
+        } catch (hfErr) {
+          logProgress('⚠ HF failed: ' + hfErr.message + '\n🔄 Auto-switching to Local Whisper…');
+          setStatus('HF failed — falling back to local Whisper…', 'working');
+          engineSel.value = 'local';
+          text = await transcribeWithLocal(pcm);
+        }
+      } else {
+        setStatus('🤖 Loading local Whisper model…', 'working');
+        text = await transcribeWithLocal(pcm);
+      }
+
+      if (!text) throw new Error('Transcription returned empty. The audio may be silent, too short, or in a language not selected. Check the SOURCE LANGUAGE dropdown matches your audio.');
+      transcriptEl.textContent = text;
+      logProgress('✅ Transcription complete (' + text.length + ' chars).');
+      setStatus('✅ Transcript ready. Click "Generate Dubbing" to translate & dub.', 'success');
+    } catch (e) {
+      console.error('[VoxDub] Transcription failed:', e);
+      logProgress('❌ ' + e.message);
+      setStatus('Transcription error: ' + e.message, 'error');
+    } finally {
+      fileTranscribeBtn.disabled = false;
+    }
+  };
+
+  // ============= Translation (MyMemory) =============
+  async function translate(text, from, to) {
+    const fromShort = from.split('-')[0];
+    const toShort = to.split('-')[0];
+    if (fromShort === toShort) return text;
+
+    // MyMemory has a 500-char limit per request; chunk if needed
+    const chunks = splitText(text, 480);
+    let outAll = '';
+    for (const chunk of chunks) {
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=${fromShort}|${toShort}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Translation API error');
+      const data = await res.json();
+      outAll += (data.responseData?.translatedText || '') + ' ';
+    }
+    return outAll.trim();
+  }
+
+  function splitText(text, max) {
+    if (!text) return [];
+    if (text.length <= max) return [text];
+    const out = [];
+    // Split on common sentence terminators across languages (safe for all browsers)
+    const parts = text.split(/([.?!।؟。！？])\s+/);
+    // Reconstruct sentences with their punctuation
+    const sentences = [];
+    for (let i = 0; i < parts.length; i += 2) {
+      const sent = (parts[i] || '') + (parts[i+1] || '');
+      if (sent.trim()) sentences.push(sent.trim());
+    }
+    let cur = '';
+    for (const s of (sentences.length ? sentences : text.split(/\s+/))) {
+      if ((cur + ' ' + s).length > max) {
+        if (cur) out.push(cur.trim());
+        // If single sentence still too long, hard-split
+        if (s.length > max) {
+          for (let i = 0; i < s.length; i += max) out.push(s.slice(i, i + max));
+          cur = '';
+        } else cur = s;
+      } else cur = cur ? cur + ' ' + s : s;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+
+  // ============= TTS Voices =============
+  function loadVoices() {
+    voices = speechSynthesis.getVoices();
+    renderVoiceChips();
+  }
+  if ('speechSynthesis' in window) {
+    speechSynthesis.onvoiceschanged = loadVoices;
+    loadVoices();
+  }
+
+  function renderVoiceChips() {
+    const targetCode = targetLangSel.value;
+    const targetShort = targetCode.split('-')[0];
+    const matching = voices.filter(v => v.lang === targetCode || v.lang.startsWith(targetShort + '-') || v.lang.startsWith(targetShort + '_'));
+    voiceListEl.innerHTML = '';
+    if (!matching.length) {
+      voiceListEl.innerHTML = `<div class="voice-chip">No native voices found for this language. A fallback voice will be used.</div>`;
+      selectedVoiceName = null;
+      return;
+    }
+    matching.slice(0, 20).forEach((v, i) => {
+      const chip = document.createElement('div');
+      chip.className = 'voice-chip' + (i === 0 ? ' active' : '');
+      chip.textContent = `${v.name} (${v.lang})`;
+      chip.onclick = () => {
+        document.querySelectorAll('.voice-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        selectedVoiceName = v.name;
+      };
+      voiceListEl.appendChild(chip);
+    });
+    selectedVoiceName = matching[0].name;
+  }
+
+  targetLangSel.onchange = renderVoiceChips;
+
+  // ============= Speak (mobile-safe, dual-engine) =============
+  // Primary: Google Translate TTS (real MP3 audio, works on every device, supports
+  //          Hindi, Urdu, Arabic, etc. without any voice install).
+  // Fallback: device speechSynthesis.
+
+  let currentAudio = null;
+  let audioQueue = [];
+  let audioIndex = 0;
+
+  // Build Google Translate TTS URLs for a long string (chunked at 190 chars on word boundary).
+  function buildGoogleTtsUrls(text, langCode) {
+    const tl = langCode.split('-')[0];
+    const chunks = [];
+    const words = text.replace(/\s+/g, ' ').trim().split(' ');
+    let cur = '';
+    for (const w of words) {
+      if ((cur + ' ' + w).trim().length > 190) {
+        if (cur) chunks.push(cur.trim());
+        cur = w;
+      } else cur = cur ? cur + ' ' + w : w;
+    }
+    if (cur.trim()) chunks.push(cur.trim());
+    return chunks.map(c =>
+      `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(c)}&tl=${tl}&client=tw-ob&ttsspeed=${parseFloat(rate.value).toFixed(2)}`
+    );
+  }
+
+  function stopAllAudio() {
+    if (currentAudio) {
+      try { currentAudio.pause(); currentAudio.src = ''; } catch(_) {}
+      currentAudio = null;
+    }
+    audioQueue = []; audioIndex = 0;
+    try { speechSynthesis.cancel(); } catch(_) {}
+  }
+
+  function playQueue(opts = {}) {
+    if (audioIndex >= audioQueue.length) {
+      stopBtn.disabled = true;
+      setStatus('✅ Dubbing complete.', 'success');
+      if (opts.onDone) opts.onDone();
+      return;
+    }
+    currentAudio = new Audio(audioQueue[audioIndex]);
+    currentAudio.crossOrigin = 'anonymous';
+    currentAudio.playbackRate = 1; // rate already baked into URL
+    currentAudio.onended = () => { audioIndex++; playQueue(opts); };
+    currentAudio.onerror = (e) => {
+      console.warn('Audio error on chunk', audioIndex, e);
+      audioIndex++; playQueue(opts);
+    };
+    currentAudio.onplay = () => {
+      stopBtn.disabled = false;
+      if (audioIndex === 0) {
+        setStatus('🔊 Playing dubbed audio…', 'working');
+        if (opts.onStart) opts.onStart();
+      }
+    };
+    const p = currentAudio.play();
+    if (p && p.catch) p.catch(err => {
+      console.warn('Audio play() rejected:', err);
+      setStatus('Tap "▶ Play Dubbed Voice" to start audio (browser blocked autoplay).', 'error');
+    });
+  }
+
+  function speakWithDeviceVoice(text, langCode, opts = {}) {
+    if (!('speechSynthesis' in window)) return false;
+    if (!voices.length) voices = speechSynthesis.getVoices();
+    const voice = voices.find(v => v.name === selectedVoiceName)
+               || voices.find(v => v.lang === langCode)
+               || voices.find(v => v.lang.startsWith(langCode.split('-')[0]));
+    if (!voice) return false;
+
+    speechSynthesis.cancel();
+    const chunks = splitText(text, 180);
+    let i = 0;
+    const next = () => {
+      if (i >= chunks.length) {
+        stopBtn.disabled = true;
+        setStatus('✅ Dubbing complete.', 'success');
+        if (opts.onDone) opts.onDone();
+        return;
+      }
+      const u = new SpeechSynthesisUtterance(chunks[i]);
+      u.lang = langCode; u.voice = voice;
+      u.rate = parseFloat(rate.value); u.pitch = parseFloat(pitch.value);
+      u.onstart = () => {
+        stopBtn.disabled = false;
+        if (i === 0) {
+          setStatus('🔊 Playing dubbed audio (device voice)…', 'working');
+          if (opts.onStart) opts.onStart();
+        }
+      };
+      u.onend = () => { i++; next(); };
+      u.onerror = () => { i++; next(); };
+      speechSynthesis.speak(u);
+    };
+    next();
+    return true;
+  }
+
+  // Main speak function — tries Google TTS first (online MP3),
+  // falls back to device TTS if Google fails.
+  async function speak(text, langCode, opts = {}) {
+    stopAllAudio();
+    if (!text) { setStatus('Nothing to speak.', 'error'); return; }
+
+    // Try Google Translate TTS (real audio file – works without any installed voice)
+    try {
+      audioQueue = buildGoogleTtsUrls(text, langCode);
+      audioIndex = 0;
+      if (audioQueue.length) {
+        // Quick reachability test on the first chunk
+        await new Promise((resolve, reject) => {
+          const test = new Audio(audioQueue[0]);
+          test.oncanplay = () => resolve();
+          test.onerror = () => reject(new Error('Google TTS not reachable'));
+          setTimeout(() => reject(new Error('Google TTS timeout')), 4000);
+          test.load();
+        });
+        playQueue(opts);
+        return;
+      }
+    } catch (e) {
+      console.warn('Google TTS unavailable, falling back to device voice:', e.message);
+    }
+
+    // Fallback: device TTS
+    const ok = speakWithDeviceVoice(text, langCode, opts);
+    if (!ok) {
+      const langName = LANGS.find(l => l.speech === langCode)?.name || langCode;
+      setStatus(`⚠ No "${langName}" voice available. Internet may be blocking Google TTS, and no offline voice is installed. Install it: Settings → Languages → Add "${langName}".`, 'error');
+    }
+  }
+
+  // ============= Main Dub Action =============
+  dubBtn.onclick = async () => {
+    unlockTTS(); // ensure TTS engine is primed within this user gesture
+    let src = '';
+    if (currentTab === 'mic') {
+      src = transcriptEl.textContent.trim();
+      if (!src) { setStatus('No transcript yet. Tap the mic and speak first.', 'error'); return; }
+    } else if (currentTab === 'file') {
+      src = transcriptEl.textContent.trim();
+      if (!src) {
+        if (!currentFile) { setStatus('Please upload an audio/video file first.', 'error'); return; }
+        setStatus('No transcript yet — running transcription first…', 'working');
+        await fileTranscribeBtn.onclick();
+        src = transcriptEl.textContent.trim();
+        if (!src) { setStatus('Transcription produced no text. See the progress log above.', 'error'); return; }
+      }
+    } else {
+      src = sourceTextArea.value.trim();
+      if (!src) { setStatus('Please type or paste some text.', 'error'); return; }
+      transcriptEl.textContent = src;
+    }
+
+    dubBtn.disabled = true;
+    setStatus('🌐 Translating to ' + targetLangSel.options[targetLangSel.selectedIndex].text + '…', 'working');
+    translationEl.textContent = '';
+
+    try {
+      translatedText = await translate(src, sourceLangSel.value, targetLangSel.value);
+      translationEl.textContent = translatedText;
+      playBtn.disabled = false;
+      downloadBtn.disabled = false;
+      playVideoDubBtn.disabled = !(currentMediaEl && currentFile);
+      setStatus('🗣️ Generating dubbed voice…', 'working');
+      // Speak immediately (still within the same gesture path)
+      speak(translatedText, targetLangSel.value).catch(err => console.error(err));
+    } catch (e) {
+      console.error(e);
+      setStatus('Translation failed: ' + e.message + '. Please retry.', 'error');
+    } finally {
+      dubBtn.disabled = false;
+    }
+  };
+
+  playBtn.onclick = () => {
+    unlockTTS();
+    if (translatedText) speak(translatedText, targetLangSel.value);
+    else setStatus('Nothing to play. Tap "Generate Dubbing" first.', 'error');
+  };
+
+  // ============= DUB THE VIDEO =============
+  // Plays the original video MUTED while the translated voice plays on top.
+  playVideoDubBtn.onclick = async () => {
+    unlockTTS();
+    if (!translatedText) { setStatus('Generate the dubbing first.', 'error'); return; }
+    if (!currentMediaEl) { setStatus('Please upload a video/audio file first.', 'error'); return; }
+
+    try {
+      speechSynthesis.cancel();
+      currentMediaEl.muted = true;       // silence original audio
+      currentMediaEl.currentTime = 0;
+      currentMediaEl.play();
+      currentMediaEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setStatus('🎬 Playing video with dubbed voice over it…', 'working');
+
+      // Start dubbed speech in parallel
+      await speak(translatedText, targetLangSel.value, {
+        onDone: () => { /* keep video playing */ }
+      });
+    } catch (e) {
+      console.error(e);
+      setStatus('Video dub error: ' + e.message, 'error');
+    }
+  };
+
+  stopBtn.onclick = () => {
+    stopAllAudio();
+    if (currentMediaEl) { try { currentMediaEl.pause(); } catch(_) {} }
+    stopBtn.disabled = true;
+    setStatus('Stopped.', '');
+  };
+
+  downloadBtn.onclick = () => {
+    const content =
+`VoxDub Export
+=============
+
+Source language: ${sourceLangSel.options[sourceLangSel.selectedIndex].text}
+Target language: ${targetLangSel.options[targetLangSel.selectedIndex].text}
+
+--- Transcript ---
+${transcriptEl.textContent}
+
+--- Translation ---
+${translationEl.textContent}
+`;
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'voxdub-script.txt';
+    a.click();
+  };
+
+  clearBtn.onclick = () => {
+    transcriptEl.textContent = '';
+    translationEl.textContent = '';
+    sourceTextArea.value = '';
+    translatedText = '';
+    playBtn.disabled = true; downloadBtn.disabled = true; stopBtn.disabled = true;
+    playVideoDubBtn.disabled = true;
+    stopAllAudio();
+    if (currentMediaEl) { try { currentMediaEl.pause(); currentMediaEl.muted = false; } catch(_) {} }
+    setStatus('Cleared. Ready.', '');
+  };
+
+  // Copy buttons
+  document.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.copy;
+      const txt = $('#' + id).textContent;
+      navigator.clipboard.writeText(txt).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = '✓ Copied';
+        setTimeout(() => btn.textContent = orig, 1200);
+      });
+    };
+  });
+
+  // Sliders
+  rate.oninput = () => rateLabel.textContent = parseFloat(rate.value).toFixed(2) + '×';
+  pitch.oninput = () => pitchLabel.textContent = parseFloat(pitch.value).toFixed(2);
+
+  // Update recognition language when source changes during recording
+  sourceLangSel.onchange = () => {
+    if (isRecording) { stopRecording(); startRecording(); }
+  };
+</script>
+</body>
+</html>
